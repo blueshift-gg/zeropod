@@ -179,3 +179,39 @@ fn self_bounds_refer_to_the_original_generic_struct() {
     let invalid = borsh::to_vec("long").unwrap();
     assert!(matches!(Named::<3>::view(&invalid), Err(Error::TooLong)));
 }
+
+#[test]
+fn self_in_field_types_refers_to_the_deriving_type() {
+    use zeropod::{Layout, ZeroPod};
+    #[derive(Debug, PartialEq, ZeroPod, borsh::BorshSerialize)]
+    struct Seeds {
+        seed: [u8; Self::LEN],
+        next: Option<Box<Self>>,
+    }
+    impl Seeds {
+        const LEN: usize = 2;
+    }
+    #[derive(Debug, PartialEq, ZeroPod, borsh::BorshSerialize)]
+    enum Ix {
+        Init { seed: [u8; Self::LEN] },
+    }
+    impl Ix {
+        const LEN: usize = 3;
+    }
+    let value = Seeds {
+        seed: [1, 2],
+        next: Some(Box::new(Seeds {
+            seed: [3, 4],
+            next: None,
+        })),
+    };
+    let bytes = zeropod::to_vec(&value).unwrap();
+    assert_eq!(bytes, borsh::to_vec(&value).unwrap());
+    let view = Seeds::view(&bytes).unwrap();
+    assert_eq!(**view.next().unwrap().seed(), [3, 4]);
+    assert_eq!(zeropod::from_slice::<Seeds>(&bytes).unwrap(), value);
+    let ix = Ix::Init { seed: [5, 6, 7] };
+    let bytes = zeropod::to_vec(&ix).unwrap();
+    assert_eq!(bytes, borsh::to_vec(&ix).unwrap());
+    assert_eq!(zeropod::from_slice::<Ix>(&bytes).unwrap(), ix);
+}
