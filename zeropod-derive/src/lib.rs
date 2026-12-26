@@ -130,7 +130,7 @@ struct Field {
     skip: bool,
 }
 
-/// Resolve Self in bound expressions before emitting them in views/editors.
+/// Resolve Self in bound expressions and field types before emitting them in views/editors.
 struct BoundOwner(Path);
 
 impl VisitMut for BoundOwner {
@@ -191,10 +191,12 @@ fn fields(fields: &Fields, input: &DeriveInput) -> Result<Vec<Field>> {
             for limit in &mut limits {
                 owner.visit_expr_mut(limit);
             }
+            let mut ty = field.ty.clone();
+            owner.visit_type_mut(&mut ty);
             Ok(Field {
                 member,
                 name,
-                ty: field.ty.clone(),
+                ty,
                 vis: field.vis.clone(),
                 bounded: !limits.is_empty(),
                 limits: quote!(&[#(#limits),*]),
